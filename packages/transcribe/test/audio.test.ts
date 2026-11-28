@@ -77,6 +77,19 @@ describe("detectSilences", () => {
 });
 
 describe("transcribe with transcription off", () => {
+  it.each([
+    { format: "mp4", muxerArgs: [] },
+    { format: "mkv", muxerArgs: ["-live", "1"] }, // Matroska without a duration in the header
+  ])("uses the recording length when the $format title contains a duration", async ({ format, muxerArgs }) => {
+    const tagged = join(dir, `tagged.${format}`);
+    ff(["-i", video, "-c", "copy", "-metadata", "title=Duration: 00:30:00", ...muxerArgs, tagged]);
+
+    const result = await transcribe(tagged, { kind: "none" });
+    expect(result.gaps).toHaveLength(1);
+    expect(result.gaps[0].endMs).toBeGreaterThanOrEqual(2900);
+    expect(result.gaps[0].endMs).toBeLessThanOrEqual(3100);
+  });
+
   it("returns no segments and one gap over the file, and cleans up its temp folder", async () => {
     const prevTmp = process.env.TMPDIR;
     const scratch = tempDir();
